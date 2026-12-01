@@ -36,6 +36,12 @@ const shouldRetry = (error) => {
 // 요청 인터셉터
 apiClient.interceptors.request.use(
   (config) => {
+    // Same-origin XHR sends cookies even with withCredentials=false. Supply the
+    // cookie CSRF header for public writes in that deployment configuration.
+    if (typeof window !== 'undefined' && !['get', 'head', 'options'].includes((config.method || 'get').toLowerCase())
+        && new URL(config.baseURL || '', window.location.origin).origin === window.location.origin) {
+      config.headers['X-DJC-Request'] = '1';
+    }
     config.metadata = {
       retryCount: config.metadata?.retryCount ?? 0,
     };

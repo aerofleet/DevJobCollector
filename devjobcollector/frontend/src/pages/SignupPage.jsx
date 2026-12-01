@@ -110,8 +110,8 @@ const SignupPage = () => {
     setErrorMessage('');
     setIsSubmitting(true);
     try {
-      const result = await verifyPersonalEmail({ email: form.email, code });
-      setAccessToken(result.accessToken);
+      await verifyPersonalEmail({ email: form.email, code });
+      setAccessToken();
       const destination = memberType === 'company' ? '/company' : '/member';
       sessionStorage.removeItem('postLoginNextPath');
       navigate(destination, { replace: true });

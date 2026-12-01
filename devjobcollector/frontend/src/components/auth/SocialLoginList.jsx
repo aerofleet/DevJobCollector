@@ -21,7 +21,7 @@ const SocialLoginList = ({ authServerBaseUrl, onProviderClick, recentProvider = 
           className={`social_icon ${id}`}
           title={id}
           aria-label={`${label}로 계속${recentProvider === id ? ', 최근 사용' : ''}`}
-          href={`${authServerBaseUrl}/oauth2/authorization/${id}`}
+          href={`${authServerBaseUrl}/oauth2/authorization/${id}?cookie_session=1`}
           onClick={() => {
             rememberPendingSocialLoginProvider(id);
             onProviderClick?.(id);
