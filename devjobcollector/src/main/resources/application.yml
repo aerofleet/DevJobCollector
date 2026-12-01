@@ -356,6 +356,9 @@ auth:
     issuer: ${AUTH_TOKEN_ISSUER:devjobcollector}
     secret: ${AUTH_TOKEN_SECRET:change-this-secret-at-least-32chars}
     expires-minutes: ${AUTH_TOKEN_EXPIRES_MINUTES:120}
+  member-cookie:
+    allow-local-origins: ${AUTH_MEMBER_COOKIE_ALLOW_LOCAL_ORIGINS:false}
+    legacy-transition: ${AUTH_MEMBER_COOKIE_LEGACY_TRANSITION:false}
   signup:
     verification-minutes: ${AUTH_SIGNUP_VERIFICATION_MINUTES:15}
     max-verification-attempts: ${AUTH_SIGNUP_MAX_VERIFICATION_ATTEMPTS:5}

@@ -24,6 +24,7 @@ import kr.itsdev.devjobcollector.dto.auth.PersonalSignupResponse;
 import kr.itsdev.devjobcollector.security.JwtAuthenticationFilter;
 import kr.itsdev.devjobcollector.security.JwtTokenVerifier;
 import kr.itsdev.devjobcollector.security.SecurityConfig;
+import kr.itsdev.devjobcollector.security.MemberCookie;
 import kr.itsdev.devjobcollector.security.service.AccountLinkService;
 import kr.itsdev.devjobcollector.security.service.LocalCredentialAuthService;
 import kr.itsdev.devjobcollector.security.signup.PersonalSignupService;
@@ -38,7 +39,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(AuthController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class,
-        AdminSecurityConfiguration.class, AdminTokenCodec.class})
+        AdminSecurityConfiguration.class, AdminTokenCodec.class, MemberCookie.class})
 class AuthControllerSecurityTest {
     @Autowired MockMvc mockMvc;
 
@@ -100,5 +101,76 @@ class AuthControllerSecurityTest {
                 .andExpect(jsonPath("$.expiresInSeconds").value(300));
 
         verify(accountLinkService).start(eq("42"), eq("google"), any(Instant.class), any(HttpServletRequest.class));
+    }
+
+    @Test
+    void loginSetsHttpOnlyCookieAndRejectsCrossOrigin() throws Exception {
+        var user = new kr.itsdev.auth.common.model.AuthenticatedUser(42L, "u@example.com", "User", "USER");
+        when(localCredentialAuthService.authenticate("u@example.com", "pw")).thenReturn(user);
+        when(tokenIssueService.issueAccessToken(user)).thenReturn("valid-token");
+        String body = "{\"identifier\":\"u@example.com\",\"password\":\"pw\"}";
+        mockMvc.perform(post("/api/v1/auth/login").secure(true).header("Origin", "https://evil.example")
+                .header("X-DJC-Request", "1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/auth/login").secure(true).header("Origin", "https://djc.itsdev.kr")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/auth/login").secure(true).header("Origin", "https://djc.itsdev.kr")
+                .header("X-DJC-Request", "1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNoContent())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Set-Cookie", org.hamcrest.Matchers.allOf(
+                                org.hamcrest.Matchers.containsString("HttpOnly"),
+                                org.hamcrest.Matchers.containsString("Secure"),
+                                org.hamcrest.Matchers.containsString("SameSite=Lax"))));
+    }
+
+    @Test
+    void cookieWritesRequireTrustedOriginAndHeader() throws Exception {
+        var cookie = new jakarta.servlet.http.Cookie("DJC_MEMBER_SESSION", "valid-token");
+        mockMvc.perform(post("/api/v1/auth/account-links/google/start").cookie(cookie)
+                .header("Origin", "https://evil.example").header("X-DJC-Request", "1"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/auth/account-links/google/start").cookie(cookie)
+                .header("Origin", "https://djc.itsdev.kr"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/auth/account-links/google/start").cookie(cookie)
+                .with(request -> { request.setServerName("api.example.com"); return request; })
+                .header("Origin", "http://localhost:5173").header("X-DJC-Request", "1"))
+                .andExpect(status().isForbidden());
+        when(accountLinkService.start(eq("42"), eq("google"), any(Instant.class), any(HttpServletRequest.class)))
+                .thenReturn(new AccountLinkStartResponse("/oauth2/authorization/google", 300));
+        mockMvc.perform(post("/api/v1/auth/account-links/google/start").cookie(cookie)
+                .header("Origin", "https://djc.itsdev.kr").header("X-DJC-Request", "1"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void sessionRequiresAuthenticationAndLogoutExpiresCookie() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/auth/session"))
+                .andExpect(status().isUnauthorized());
+        var cookie = new jakarta.servlet.http.Cookie("DJC_MEMBER_SESSION", "valid-token");
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/auth/session").cookie(cookie))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/v1/auth/logout").secure(true).cookie(cookie)
+                .header("Origin", "https://djc.itsdev.kr").header("X-DJC-Request", "1"))
+                .andExpect(status().isNoContent())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Set-Cookie", org.hamcrest.Matchers.containsString("Max-Age=0")));
+    }
+
+    @Test
+    void invalidCookieDoesNotBlockPublicSignupButCannotAuthenticateSession() throws Exception {
+        when(jwtTokenVerifier.verify("invalid-cookie"))
+                .thenThrow(new com.auth0.jwt.exceptions.JWTVerificationException("invalid"));
+        var cookie = new jakarta.servlet.http.Cookie("DJC_MEMBER_SESSION", "invalid-cookie");
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/auth/session").cookie(cookie))
+                .andExpect(status().isUnauthorized());
+        when(personalSignupService.signup(any(), any())).thenReturn(
+                new PersonalSignupResponse("recruiter@example.com", "PENDING_EMAIL", 10, null));
+        mockMvc.perform(post("/api/v1/auth/signup/personal").cookie(cookie)
+                .header("Origin", "https://djc.itsdev.kr").header("X-DJC-Request", "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"recruiter@example.com\",\"name\":\"Recruiter\",\"password\":\"Password123!\",\"termsAccepted\":true,\"privacyAccepted\":true}"))
+                .andExpect(status().isCreated());
     }
 }
