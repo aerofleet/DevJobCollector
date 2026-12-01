@@ -19,8 +19,9 @@ for (const item of cases) for (const surface of ['home', 'analysis']) {
     const aiReview = { status: 'COMPLETED', findings: [], jobs: [review] };
     const result = { id: 8, resumeId: 11, inputFingerprint: 'synthetic', detectedSkills: [], derivedPreferences: {},
       review: { findings: [], observations: {}, score: {} }, improvements: [], aiReview, recommendations: [job] };
-    await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiIsImV4cCI6NDEwMjQ0NDgwMH0.test'));
+
     await page.route('**/api/v1/**', route => {
+    if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
       const path = new URL(route.request().url()).pathname;
       let data = [];
       if (path.endsWith('/members/me')) data = { id: 42, name: '테스트', role: 'USER', profileStatus: 'ACTIVE' };

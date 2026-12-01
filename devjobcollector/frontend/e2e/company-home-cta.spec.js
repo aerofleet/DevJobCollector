@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 test('비로그인 홈에서 기업 인증과 무료 등록을 안내하고 로그인으로 이동한다', async ({ page }) => {
-  await page.route('**/api/v1/auth/login', route => route.fulfill({ json: { accessToken: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.signature' } }));
+  let signedIn = false;
+  await page.route('**/api/v1/auth/session', route => route.fulfill({ status: signedIn ? 204 : 401 }));
+  await page.route('**/api/v1/auth/login', route => { signedIn = true; return route.fulfill({ status: 204 }); });
   await page.route('**/api/v1/members/me', route => route.fulfill({ json: { id: 1, name: '담당자', role: 'USER', profileStatus: 'ACTIVE' } }));
   await page.route('**/api/v1/companies/me', route => route.fulfill({ json: [] }));
   await page.goto('/');
@@ -24,8 +26,8 @@ test('비로그인 홈에서 기업 인증과 무료 등록을 안내하고 로�
 });
 
 test('로그인 상태 홈에는 비로그인 기업 안내를 표시하지 않는다', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.signature'));
   await page.route('**/api/v1/**', route => route.fulfill({ json: [] }));
+  await page.route('**/api/v1/auth/session', route => route.fulfill({ status: 204 }));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: '채용 공고를 무료로 등록하세요' })).toHaveCount(0);
 });

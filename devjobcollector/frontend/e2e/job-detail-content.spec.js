@@ -128,7 +128,7 @@ test('비로그인 원문 보기는 로그인 후 공고로 돌아가도록 안�
 });
 
 test('로그인한 회원은 원문 링크를 새 창으로 열 수 있다', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test'));
+  await page.route('**/api/v1/auth/session', route => route.fulfill({ status: 204 }));
   await page.goto('/job/42');
   const link = page.getByRole('link', { name: '공고 원문 보기 ↗' });
   await expect(link).toHaveAttribute('href', jobDetail.originalUrl);

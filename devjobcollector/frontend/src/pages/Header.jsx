@@ -5,6 +5,7 @@ import { useScrollDirection } from '../hooks/useScrollDirection';
 import '../styles/Header.css';
 import { useMemberSession } from '../contexts/memberSession';
 import { clearAccessToken } from '../utils/accessToken';
+import { logout } from '../api/authApi';
 import { clearJobListPosition } from '../utils/jobListPosition';
 
 const Header = ({ onSearch }) => {
@@ -50,7 +51,8 @@ const Header = ({ onSearch }) => {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try { await logout(); } catch (error) { if (error.response?.status !== 401) return; }
     clearAccessToken();
     sessionStorage.removeItem('postLoginNextPath');
     setIsMenuOpen(false);

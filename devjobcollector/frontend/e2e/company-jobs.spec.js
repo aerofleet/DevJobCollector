@@ -14,7 +14,6 @@ const reply = (route, data, status = 200) => route.fulfill({ status, contentType
 
 async function setup(page, overrides = {}, initial = []) {
   const state = { jobs: initial, writes: [], submissions: [] };
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJvd25lci10b2tlbiIsImV4cCI6NDEwMjQ0NDgwMH0.test-signature'));
   await page.route('**/api/v1/**', (route) => {
     const req = route.request(), path = new URL(req.url()).pathname;
     if (path === '/api/v1/members/me') return reply(route, { id: 42, name: '담당자', email: 'owner@example.com', role: 'USER', profileStatus: 'ACTIVE' });
@@ -35,6 +34,7 @@ async function setup(page, overrides = {}, initial = []) {
     if (path.endsWith('/close')) { state.jobs[0] = { ...state.jobs[0], state: 'CLOSED', liveStatus: 'CLOSED', version: 2 }; return reply(route, state.jobs[0]); }
     return reply(route, {});
   });
+  await page.route('**/api/v1/auth/session', route => route.fulfill({ status: 204 }));
   return state;
 }
 test('무료 등록 안내와 작성 틀을 제공하고 입력 내용을 임시저장한다', async ({ page }) => {

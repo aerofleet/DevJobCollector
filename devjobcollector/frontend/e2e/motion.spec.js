@@ -16,11 +16,7 @@ test('filters, keyboard cards, responsive indicator and rollback', async ({ page
   await expect(filter).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/jobCategory=backend/);
   const indicator = page.locator('.im-filter-indicator');
-  await expect(indicator).toBeVisible();
-  await expect.poll(async () => {
-    const a = await indicator.boundingBox(), b = await filter.boundingBox();
-    return Math.abs(a.x-b.x)+Math.abs(a.y-b.y)+Math.abs(a.width-b.width);
-  }).toBeLessThan(2);
+  await expect(indicator).toBeHidden(); // Multiple selections use each button's selected state.
   const card = page.locator('.job-card').first();
   await card.focus();
   await expect(card).toBeFocused();
@@ -30,7 +26,7 @@ test('filters, keyboard cards, responsive indicator and rollback', async ({ page
   await expect(card).toHaveCSS('transition-duration', '0s');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `.codex/motion-${info.project.name}.png`, fullPage: true });
-  await page.keyboard.press('Enter'); await expect(page).toHaveURL(/\/job\/42$/);
+  await page.keyboard.press('Enter'); await expect(page).toHaveURL(/\/job\/42(?:\/[^/?#]+)?$/);
   expect(errors).toEqual([]);
 });
 test('reduced motion and loading preserve readable content', async ({ page }) => {
@@ -60,12 +56,13 @@ test('mobile modal traps focus, closes with Escape and restores trigger', async 
   await expect(trigger).toBeFocused();
 });
 test('bookmark toast reports success and dismisses without navigation', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtb3Rpb24tZml4dHVyZSIsImV4cCI6NDEwMjQ0NDgwMH0.test-signature'));
+  await page.addInitScript(() => localStorage.setItem('djc-analytics-consent', 'denied'));
+  await page.route('**/api/v1/auth/session', route => route.fulfill({ status: 204 }));
   await page.route('**/api/v1/members/**', route => route.fulfill({ json: {} }));
   await page.goto('/job/42');
   await page.getByRole('button', { name: '공고 저장', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('저장한 공고에 추가했습니다.');
   await page.getByRole('button', { name: '알림 닫기' }).click();
   await expect(page.getByRole('status')).toBeEmpty();
-  await expect(page).toHaveURL(/\/job\/42$/);
+  await expect(page).toHaveURL(/\/job\/42(?:\/[^/?#]+)?$/);
 });

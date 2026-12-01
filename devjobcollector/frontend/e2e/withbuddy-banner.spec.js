@@ -1,17 +1,16 @@
 import { expect, test } from '@playwright/test';
 
-const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.signature';
 const company = { companyId: 77, displayName: '테스트 기업', legalName: '테스트 기업', companyStatus: 'VERIFIED', role: 'OWNER', membershipStatus: 'ACTIVE' };
 const name = '신입사원 온보딩을 돕는 사내 문서 기반 AI 비서 WithBuddy 알아보기';
 
 async function setup(page, companies, consent = false) {
-  await page.addInitScript(({ token, consent }) => {
-    localStorage.setItem('accessToken', token);
+  await page.addInitScript(({ consent }) => {
     localStorage.setItem('djc-analytics-consent', consent ? 'granted' : 'denied');
     localStorage.setItem('djc-google-analytics-consent', consent ? 'granted' : 'denied');
-  }, { token, consent });
+  }, { consent });
   await page.route('**/api/v1/**', route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     const data = path.endsWith('/members/me') ? { id: 1, name: '담당자', role: 'USER', profileStatus: 'ACTIVE' }
       : path.endsWith('/companies/me') ? companies : path.endsWith('/jobs') ? { content: [], totalPages: 1 } : [];
     return route.fulfill({ json: data });

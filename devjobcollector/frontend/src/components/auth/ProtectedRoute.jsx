@@ -5,7 +5,7 @@ import PageLoading from '../common/PageLoading';
 
 const ProtectedRoute = ({ children, preload }) => {
   const location = useLocation();
-  const { token, status, loadMember } = useMemberSession();
+  const { token, status, loadMember, initialized } = useMemberSession();
 
   useEffect(() => {
     if (token && preload) {
@@ -19,6 +19,8 @@ const ProtectedRoute = ({ children, preload }) => {
       loadMember();
     }
   }, [loadMember, status, token]);
+
+  if (!initialized) return <PageLoading message="로그인 상태를 확인하고 있습니다." />;
 
   if (!token) {
     const next = encodeURIComponent(location.pathname + location.search);
