@@ -17,7 +17,10 @@ RUN chmod +x gradlew \
 
 FROM eclipse-temurin:21-jre-jammy AS runtime-base
 
-RUN apt-get update \
+RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+        -e 's|http://security.ubuntu.com/ubuntu|https://security.ubuntu.com/ubuntu|g' \
+        -e 's|http://ports.ubuntu.com/ubuntu-ports|https://ports.ubuntu.com/ubuntu-ports|g' /etc/apt/sources.list \
+    && apt-get update \
     && apt-get install --no-install-recommends -y ca-certificates curl tesseract-ocr tesseract-ocr-kor tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 app \
