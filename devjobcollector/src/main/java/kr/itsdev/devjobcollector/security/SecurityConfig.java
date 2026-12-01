@@ -58,7 +58,9 @@ public class SecurityConfig {
             ObjectProvider<AuthorizationRequestRepository<OAuth2AuthorizationRequest>>
                     oauth2StateRegistryProvider,
             JwtAuthenticationFilter jwtAuthenticationFilter,
-            AuthenticationEntryPoint authenticationEntryPoint
+            AuthenticationEntryPoint authenticationEntryPoint,
+            @org.springframework.beans.factory.annotation.Value("${auth.member-cookie.allow-local-origins:false}") boolean allowLocalOrigins,
+            @org.springframework.beans.factory.annotation.Value("${auth.member-cookie.legacy-transition:false}") boolean legacyTransition
     ) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -67,6 +69,7 @@ public class SecurityConfig {
                         .requestMatchers("/", "/error", "/favicon.ico").permitAll()
                         .requestMatchers("/oauth2/**", "/login/**").permitAll()
                         .requestMatchers("/api/v1/auth/account-links/**").authenticated()
+                        .requestMatchers("/api/v1/auth/session", "/api/v1/auth/logout").authenticated()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/auth/login", "/api/v1/auth/signup/personal/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
@@ -81,6 +84,7 @@ public class SecurityConfig {
                 )
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(authenticationEntryPoint))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new MemberCookieCsrfFilter(allowLocalOrigins, legacyTransition), JwtAuthenticationFilter.class)
                 .addFilterBefore(new AuthCareerObservationFilter(), JwtAuthenticationFilter.class);
 
         ClientRegistrationRepository clientRegistrationRepository =
@@ -103,7 +107,7 @@ public class SecurityConfig {
                     && oauth2StateRegistry != null) {
                 http.oauth2Login(oauth2 -> oauth2
                         .authorizationEndpoint(endpoint ->
-                                endpoint.authorizationRequestRepository(oauth2StateRegistry))
+                                endpoint.authorizationRequestRepository(new MemberOAuthRequestRepository(oauth2StateRegistry)))
                         .userInfoEndpoint(userInfo -> {
                             userInfo.userService(commonOAuth2UserService);
                             if (commonOidcUserService != null) {

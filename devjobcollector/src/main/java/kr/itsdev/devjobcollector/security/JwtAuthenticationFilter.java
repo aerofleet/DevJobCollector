@@ -39,12 +39,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
 
-        if (authorization == null || !authorization.startsWith("Bearer ")) {
+        String token = authorization != null && authorization.startsWith("Bearer ")
+                ? authorization.substring(7) : null;
+        boolean cookieAuthentication = token == null;
+        if (token == null && request.getCookies() != null) {
+            for (var cookie : request.getCookies()) {
+                if (MemberCookie.NAME.equals(cookie.getName())) { token = cookie.getValue(); break; }
+            }
+        }
+        if (token == null || token.isBlank()) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String token = authorization.substring(7);
+        boolean invalid = false;
         try {
             DecodedJWT jwt = jwtTokenVerifier.verify(token);
             UserAccountRepository userRepository = userRepositoryProvider.getIfAvailable();
@@ -54,23 +62,30 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (user == null || user.getStatus() != UserAccountStatus.ACTIVE || jwt.getIssuedAt() == null
                         || (user.getSessionRevokedAt() != null && !jwt.getIssuedAt().toInstant().isAfter(
                         user.getSessionRevokedAt().toInstant(ZoneOffset.UTC)))) {
-                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Inactive access token");
-                    return;
+                    invalid = true;
                 }
             }
-            String role = jwt.getClaim("role").asString();
-            List<SimpleGrantedAuthority> authorities = role == null || role.isBlank()
-                    ? List.of()
-                    : List.of(new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()));
+            if (!invalid) {
+                String role = jwt.getClaim("role").asString();
+                List<SimpleGrantedAuthority> authorities = role == null || role.isBlank()
+                        ? List.of()
+                        : List.of(new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()));
 
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(jwt.getSubject(), null, authorities);
-            authentication.setDetails(jwt.getIssuedAt() == null ? null : jwt.getIssuedAt().toInstant());
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-            filterChain.doFilter(request, response);
+                UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(jwt.getSubject(), null, authorities);
+                authentication.setDetails(jwt.getIssuedAt() == null ? null : jwt.getIssuedAt().toInstant());
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            }
         } catch (JWTVerificationException | NumberFormatException ex) {
-            SecurityContextHolder.clearContext();
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid access token");
+            invalid = true;
         }
+        if (invalid) {
+            SecurityContextHolder.clearContext();
+            if (!cookieAuthentication) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid access token");
+                return;
+            }
+        }
+        filterChain.doFilter(request, response);
     }
 }

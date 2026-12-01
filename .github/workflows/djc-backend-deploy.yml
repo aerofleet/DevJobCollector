@@ -133,6 +133,7 @@ jobs:
           DJC_SME_JOB_COMPANY_SYNC_ENABLED: ${{ vars.DJC_SME_JOB_COMPANY_SYNC_ENABLED || 'false' }}
           AUTH_TOKEN_SECRET: ${{ secrets.AUTH_TOKEN_SECRET }}
           AUTH_FRONTEND_SUCCESS_URI: ${{ secrets.AUTH_FRONTEND_SUCCESS_URI }}
+          AUTH_MEMBER_COOKIE_LEGACY_TRANSITION: ${{ vars.AUTH_MEMBER_COOKIE_LEGACY_TRANSITION || 'false' }}
           AUTH_SIGNUP_TERMS_POLICY_VERSION: ${{ secrets.AUTH_SIGNUP_TERMS_POLICY_VERSION }}
           AUTH_SIGNUP_PRIVACY_POLICY_VERSION: ${{ secrets.AUTH_SIGNUP_PRIVACY_POLICY_VERSION }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
@@ -195,6 +196,7 @@ jobs:
           SARAMIN_ACCESS_KEY: ${{ secrets.SARAMIN_ACCESS_KEY }}
           AUTH_TOKEN_SECRET: ${{ secrets.AUTH_TOKEN_SECRET }}
           AUTH_FRONTEND_SUCCESS_URI: ${{ secrets.AUTH_FRONTEND_SUCCESS_URI }}
+          AUTH_MEMBER_COOKIE_LEGACY_TRANSITION: ${{ vars.AUTH_MEMBER_COOKIE_LEGACY_TRANSITION || 'false' }}
           AUTH_SIGNUP_TERMS_POLICY_VERSION: ${{ secrets.AUTH_SIGNUP_TERMS_POLICY_VERSION }}
           AUTH_SIGNUP_PRIVACY_POLICY_VERSION: ${{ secrets.AUTH_SIGNUP_PRIVACY_POLICY_VERSION }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
@@ -215,6 +217,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          case "$AUTH_MEMBER_COOKIE_LEGACY_TRANSITION" in true|false) ;; *) echo 'Invalid AUTH_MEMBER_COOKIE_LEGACY_TRANSITION'; exit 1 ;; esac
           mkdir -p deploy-bundle
           if [ "$AI_OPENAI_ENABLED" = "true" ] && [ -z "$OPENAI_API_KEY" ]; then
             echo "::error::OPENAI_API_KEY is required when DJC_AI_OPENAI_ENABLED is true"
@@ -302,6 +305,7 @@ jobs:
             printf '%s\n' "ATS_COLLECTION_ENABLED=true"
             printf '%s\n' "AUTH_FRONTEND_SUCCESS_URI=$AUTH_FRONTEND_SUCCESS_URI"
             printf '%s\n' "AUTH_TOKEN_SECRET=$AUTH_TOKEN_SECRET"
+            printf '%s\n' "AUTH_MEMBER_COOKIE_LEGACY_TRANSITION=$AUTH_MEMBER_COOKIE_LEGACY_TRANSITION"
             printf '%s\n' "AUTH_LOCAL_LOGIN_ENABLED=false"
             printf '%s\n' "ADMIN_MFA_ENCRYPTION_KEY=$ADMIN_MFA_ENCRYPTION_KEY"
             printf '%s\n' "ADMIN_ALLOWED_ORIGINS=https://djc-admin.itsdev.kr"
