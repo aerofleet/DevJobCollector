@@ -5,6 +5,7 @@ test(`JavaScript를 기다리지 않고 홈 내용을 표시하고 동일 DOM으
   if (consent) await page.addInitScript((value) => localStorage.setItem('djc-analytics-consent', value), consent);
   await page.route('**/api/v1/analytics/events', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/v1/analytics/page-views', (route) => route.fulfill({ status: 204 }));
+  await page.route('**/api/v1/auth/session', (route) => route.fulfill({ status: 401 }));
   const raw = await request.get('/');
   expect(raw.status()).toBe(200);
   expect(await raw.text()).toContain('흩어진 개발자 채용공고');
@@ -13,7 +14,11 @@ test(`JavaScript를 기다리지 않고 홈 내용을 표시하고 동일 DOM으
   const gate = new Promise((resolve) => { release = resolve; });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    if (message.location().url.endsWith('/api/v1/auth/session') && message.text().includes('401')) return;
+    errors.push(message.text());
+  });
   await page.route('**/assets/index-*.js', async (route) => { await gate; await route.continue(); });
   await page.route('**/api/v1/jobs/search**', (route) => route.fulfill({ json: { content: [{ id: 7, title: 'Java 개발자', companyName: '테스트', techStacks: [] }] } }));
   try {
