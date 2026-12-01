@@ -5,6 +5,7 @@ test('페이지 코드가 늦게 도착하면 로딩 표시 후 페이지를 보
   const gate = new Promise(resolve => { release = resolve; });
   await page.addInitScript(() => localStorage.setItem('djc-analytics-consent', 'denied'));
   await page.route('**/api/v1/**', route => route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0 } }));
+  await page.route('**/api/v1/auth/session', route => route.fulfill({ status: 401 }));
   await page.route('**/src/pages/LoginPage.jsx*', async route => { await gate; await route.continue(); });
   try {
     await page.goto('/');

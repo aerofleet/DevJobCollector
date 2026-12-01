@@ -7,11 +7,11 @@ for (const [path, moduleName, heading] of [
   ['/resumes', 'ResumesPage', '이력서 관리'],
 ]) {
   test(`${path}: 인증 대기 중 화면 코드 준비, 인증 요청 중복 방지`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJsb2FkaW5nLXRlc3QiLCJleHAiOjQxMDI0NDQ4MDB9.test-signature'));
     let release;
     const gate = new Promise((resolve) => { release = resolve; });
     let authRequests = 0;
     await page.route('**/api/v1/**', async (route) => {
+      if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
       if (new URL(route.request().url()).pathname === '/api/v1/members/me') {
         authRequests += 1;
         await gate;
@@ -32,12 +32,12 @@ for (const [path, moduleName, heading] of [
 }
 
 test('느린 최근 공고와 지원 API 오류가 저장 목록을 막지 않음, 실패 탭만 재시도', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJsb2FkaW5nLXRlc3QiLCJleHAiOjQxMDI0NDQ4MDB9.test-signature'));
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
   const counts = { bookmarks: 0, applications: 0 };
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     if (path.endsWith('/me')) return route.fulfill({ json: member });
     if (path.endsWith('/bookmarks')) {
       counts.bookmarks += 1;

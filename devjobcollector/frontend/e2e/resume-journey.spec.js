@@ -71,6 +71,7 @@ test('이력서 공개 설정 저장·새로고침·비공개 전환·실패 복
 });
 
 const installApiMock = async (page, initialResumes) => {
+  await page.addInitScript(() => localStorage.setItem('djc-analytics-consent', 'denied'));
   const state = {
     resumes: [...initialResumes],
     details: new Map(initialResumes.map((resume) => [resume.id, {
@@ -84,11 +85,8 @@ const installApiMock = async (page, initialResumes) => {
     uploads: 0,
   };
 
-  await page.addInitScript(() => {
-    localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJyZXN1bWUtZTJlLXRva2VuIiwiZXhwIjo0MTAyNDQ0ODAwfQ.test-signature');
-  });
-
   await page.route('**/api/v1/**', async (route) => {
+    if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const method = request.method();

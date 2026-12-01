@@ -103,7 +103,7 @@ test.describe('홈 글꼴 일관성', () => {
     await page.route('**/api/v1/jobs/search**', (route) =>
       route.fulfill({
         json: {
-          content: Array.from({ length: 10 }, (_, i) => devJob(i + 1, `소프트웨어 엔지니어 ${i}`)),
+          content: Array.from({ length: 10 }, (_, i) => devJob(i + 1, `소프트웨어 개발자 ${i}`)),
           totalElements: 10,
           totalPages: 1,
         },

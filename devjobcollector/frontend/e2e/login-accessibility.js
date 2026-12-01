@@ -13,13 +13,16 @@ const expectVisibleFocus = async (locator) => {
 
 export const registerLoginAccessibilityTests = () => {
   test('성공한 SNS 로그인을 최근 사용 배지로 표시하고 실패한 시도는 반영하지 않는다', async ({ page }) => {
+    let signedIn = false;
     await page.route('http://localhost:8080/**', async (route) => {
       const path = new URL(route.request().url()).pathname;
+      if (path === '/api/v1/auth/session') return route.fulfill({ status: signedIn ? 204 : 401 });
       if (path === '/oauth2/authorization/github') {
+        signedIn = true;
         await route.fulfill({
           status: 302,
           headers: {
-            Location: 'http://127.0.0.1:4174/oauth/callback?token=github-token',
+            Location: 'http://127.0.0.1:4174/oauth/callback?success=1',
           },
         });
         return;
@@ -31,7 +34,9 @@ export const registerLoginAccessibilityTests = () => {
     await expect(page.getByText('최근 사용')).toHaveCount(0);
     await page.getByTitle('github').click();
 
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL('/');
+    signedIn = false;
+    await page.goto('/login');
     await expect(page.getByText('최근 사용')).toBeVisible();
     await expect(page.getByTitle('github')).toHaveAttribute('aria-label', 'GitHub로 계속, 최근 사용');
 

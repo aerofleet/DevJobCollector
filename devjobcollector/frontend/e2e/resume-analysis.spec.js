@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 
 test('기술 매칭은 공고 기술과 분석 자료를 태그로 비교한다', async ({ page }) => {
   let detailRequests = 0;
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test'));
+
   await page.route('**/api/v1/**', route => {
+    if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/members/me')) return route.fulfill({ json: { id: 1, name: '회원', role: 'USER', profileStatus: 'ACTIVE' } });
     if (path.endsWith('/resume-analyses')) return route.fulfill({ json: [{ id: 8, resumeTitle: '분석', createdAt: '2026-10-23' }] });
@@ -37,8 +38,9 @@ test('코칭 결과 순서·지역 표시·확인 답변 저장과 취소', asyn
     review: { version: 'verified-quotes-v2', findings: [], observations: { withMeasurement: 1, outcomeSentences: 2 }, score: {} }, improvements: [], aiReview: ai,
     recommendations: [{ jobId: 17, title: 'API 엔지니어', companyName: '기업', location: '서울 강남구', rank: 1, matchPoints: ['java'], missingPoints: [] }] };
   let fail = true;
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test'));
+
   await page.route('**/api/v1/**', route => {
+    if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     const req = route.request(); const path = new URL(req.url()).pathname;
     if (path.endsWith('/members/me')) return route.fulfill({ json: { id: 42, name: '회원', role: 'USER', profileStatus: 'ACTIVE' } });
     if (path.endsWith('/capabilities')) return route.fulfill({ json: { contentReviewAvailable: true, consentVersion: 'local-analysis-v3', dailyLimit: 5 } });
@@ -79,11 +81,13 @@ test('코칭 결과 순서·지역 표시·확인 답변 저장과 취소', asyn
 });
 
 test('추천 피드백 저장 실패·제외·새로고침·다시 노출', async ({ page }) => {
+  test.setTimeout(90000); // Six independent feedback and reload cycles.
   let feedback = '';
   let failNext = true;
   const job = { jobId: 17, rank: 1, title: '피드백 테스트 공고', companyName: '기업', matchPoints: [], missingPoints: [] };
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test'));
+
   await page.route('**/api/v1/**', route => {
+    if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     const req = route.request(); const path = new URL(req.url()).pathname;
     if (path.endsWith('/members/me')) return route.fulfill({ json: { id: 42, name: '회원', role: 'USER', profileStatus: 'ACTIVE' } });
     if (path.endsWith('/capabilities')) return route.fulfill({ json: { consentVersion: 'local-analysis-v3', dailyLimit: 5 } });
@@ -148,10 +152,9 @@ test('분석 동의·재시도 키 유지·추천 피드백·결과 삭제', asy
       location: '서울', experience: '신입', matchPoints: ['java'], missingPoints: ['mysql'],
     }],
   };
-  await page.addInitScript(() => {
-    localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test');
-  });
+
   await page.route('**/api/v1/**', async (route) => {
+    if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     const req = route.request();
     const path = new URL(req.url()).pathname;
     const respond = (json, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
@@ -241,10 +244,9 @@ test('분석 동의·재시도 키 유지·추천 피드백·결과 삭제', asy
 });
 
 test('비활성 기능은 분석 양식을 노출하지 않는다', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test');
-  });
+
   await page.route('**/api/v1/**', (route) => {
+    if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     if (new URL(route.request().url()).pathname === '/api/v1/members/me') {
       return route.fulfill({ json: { id: 42, name: '회원', role: 'USER', profileStatus: 'ACTIVE' } });
     }
@@ -256,8 +258,9 @@ test('비활성 기능은 분석 양식을 노출하지 않는다', async ({ pag
 });
 
 test('첨부 읽기 실패는 파일명을 안내하고 결과를 만들지 않는다', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test'));
+
   await page.route('**/api/v1/**', route => {
+    if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/members/me')) return route.fulfill({ json: { id: 42, name: '회원', role: 'USER', profileStatus: 'ACTIVE' } });
     if (path.endsWith('/capabilities')) return route.fulfill({ json: { mode: 'LOCAL', consentVersion: 'local-analysis-v2', dailyLimit: 5 } });
@@ -278,8 +281,9 @@ test('첨부 읽기 실패는 파일명을 안내하고 결과를 만들지 않�
 test('실제 응답을 기다리는 진행 상태와 추천 0건 안내', async ({ page }) => {
   let complete;
   const responseGate = new Promise(resolve => { complete = resolve; });
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test'));
+
   await page.route('**/api/v1/**', async route => {
+    if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/members/me')) return route.fulfill({ json: { id: 42, name: '회원', role: 'USER', profileStatus: 'ACTIVE' } });
     if (path.endsWith('/capabilities')) return route.fulfill({ json: { mode: 'LOCAL', consentVersion: 'local-analysis-v3', dailyLimit: 5 } });
@@ -305,8 +309,9 @@ test('실제 응답을 기다리는 진행 상태와 추천 0건 안내', async 
 
 test('기존 분석의 반복 제안을 묶고 대상 항목과 개선 절차를 안내한다', async ({ page }) => {
   const metric = (index) => ({ sourcePath: `/projects/${index}/description`, issueType: 'METRIC_NOT_DETECTED', feedback: '검증 가능한 수치가 있다면 측정 조건과 함께 추가해 주세요.' });
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test'));
+
   await page.route('**/api/v1/**', route => {
+    if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/members/me')) return route.fulfill({ json: { id: 42, name: '회원', role: 'USER', profileStatus: 'ACTIVE' } });
     if (path.endsWith('/capabilities')) return route.fulfill({ json: { mode: 'LOCAL', consentVersion: 'local-analysis-v3', dailyLimit: 5 } });
@@ -340,8 +345,9 @@ test('AI 내용 분석은 전송 미리보기 동의 후 실행하고 수정안�
   let state = { status: 'NOT_REQUESTED' };
   const result = { id: 8, resumeId: 11, inputFingerprint: 'snapshot', improvements: [], recommendations: [
     { jobId: 17, title: 'Java 개발자', rank: 1, matchPoints: ['java'], missingPoints: [], companyName: '기업', skillEvidenceSource: 'TECH_TAGS' }] };
-  await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test'));
+
   await page.route('**/api/v1/**', async route => {
+    if (new URL(route.request().url()).pathname === '/api/v1/auth/session') return route.fulfill({ status: 204 });
     const req = route.request(); const path = new URL(req.url()).pathname;
     if (path.endsWith('/members/me')) return route.fulfill({ json: { id: 42, name: '회원', role: 'USER', profileStatus: 'ACTIVE' } });
     if (path.endsWith('/capabilities')) return route.fulfill({ json: { contentReviewAvailable: true, externalProcessing: true, consentVersion: 'local-analysis-v3', dailyLimit: 5 } });

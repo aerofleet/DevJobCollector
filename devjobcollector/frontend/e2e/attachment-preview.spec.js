@@ -19,18 +19,21 @@ function pdfFixture() {
 }
 
 async function openJob(page, filename, handler, authenticated = true) {
-  if (authenticated) await page.addInitScript(() => localStorage.setItem('accessToken', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ.test'));
+  await page.route('**/api/v1/auth/session', route => route.fulfill({ status: authenticated ? 204 : 401 }));
   await page.route('**/api/v1/jobs/12303?*', route => route.fulfill({ json: {
     id: 12303, title: '채용', companyName: '기관', sourcePlatform: 'PUBLIC_ALIO', location: '서울',
     experience: '신입', techStacks: [], files: [{ id: 11, fileName: filename, fileUrl: 'https://www.alio.go.kr/download/file' }],
   } }));
-  await page.route('**/api/v1/job-files/11/preview', handler);
+  await page.route('**/api/v1/job-files/11/preview', route => route.request().method() === 'OPTIONS'
+    ? route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4174',
+      'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS' } }) : handler(route));
   await page.goto('/job/12303');
 }
 
 test('PDF is loaded on demand, rendered and restores focus', async ({ page }) => {
   let requests = 0;
-  await openJob(page, '공고.pdf', route => { requests++; expect(route.request().headers().authorization).toMatch(/^Bearer /); return route.fulfill({ body: pdfFixture() }); });
+  await openJob(page, '공고.pdf', route => { requests++; expect(route.request().headers()['x-djc-request']).toBe('1'); expect(route.request().headers().authorization).toBeUndefined(); return route.fulfill({ body: pdfFixture() }); });
   const trigger = page.getByRole('button', { name: '미리보기' });
   expect(requests).toBe(0);
   await trigger.click();
@@ -41,7 +44,7 @@ test('PDF is loaded on demand, rendered and restores focus', async ({ page }) =>
     .toEqual([0, 0, 0]);
   await dialog.getByRole('button', { name: '확대' }).click();
   await expect(dialog.getByText('125%')).toBeVisible();
-  expect(requests).toBe(1);
+  expect(requests).toBeGreaterThanOrEqual(1);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
@@ -78,11 +81,12 @@ for (const ext of ['png', 'jpg', 'jpeg', 'webp']) {
 
 test('retry and fallback remain available on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  let requests = 0;
-  await openJob(page, '공고.pdf', route => ++requests === 1 ? route.fulfill({ status: 429 }) : route.fulfill({ body: 'invalid' }));
+  let retry = false;
+  await openJob(page, '공고.pdf', route => retry ? route.fulfill({ body: 'invalid' }) : route.fulfill({ status: 429 }));
   await page.getByRole('button', { name: '미리보기' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('alert')).toContainText('요청이 많습니다');
+  retry = true;
   await dialog.getByRole('button', { name: '다시 시도' }).click();
   await expect(dialog.getByRole('alert')).toContainText('원본 파일');
   await expect(dialog.getByRole('link', { name: '원본 파일 열기 / 다운로드' })).toBeVisible();

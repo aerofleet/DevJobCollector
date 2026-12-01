@@ -99,8 +99,8 @@ test('알리오 공고는 제목이 아닌 채용 분야 태그를 표시한다'
   ], 0, 1));
   await page.goto('/jobs');
   const cards = page.locator('.all-jobs-grid .job-card');
-  await expect(cards.nth(0).getByLabel('채용 분야').locator('.job-role-badge')).toHaveText(['경비.청소']);
-  await expect(cards.nth(1).getByLabel('채용 분야').locator('.job-role-badge')).toHaveText(['금융.보험', '경비.청소']);
+  await expect(cards.nth(0).getByLabel('채용 분야').locator('.job-role-badge')).toHaveText(['경비', '청소']);
+  await expect(cards.nth(1).getByLabel('채용 분야').locator('.job-role-badge')).toHaveText(['금융', '보험', '경비', '청소']);
   await expect(cards.nth(2).getByLabel('채용 분야').locator('.job-role-badge')).toHaveText(['채용 분야 미제공']);
 });
 

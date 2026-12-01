@@ -1,5 +1,6 @@
 import { getAccessToken, setAccessToken, clearAccessToken } from '../utils/accessToken';
 import { trackGrowth } from '../utils/growthAnalytics';
+import { useMemberSession } from '../contexts/memberSession';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { loginWithPassword } from '../api/authApi';
@@ -47,6 +48,7 @@ const clearAccountLinkFlow = () => {
 };
 
 const LoginPage = () => {
+  const { initialized, token: memberSession } = useMemberSession();
   const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -78,7 +80,7 @@ const LoginPage = () => {
       const data = await startAccountLink(provider);
       storePendingLinkProvider(provider);
       sessionStorage.setItem(LINK_IN_PROGRESS_PROVIDER_KEY, provider);
-      window.location.assign(`${authServerBaseUrl}${data.authorizationPath}`);
+      window.location.assign(`${authServerBaseUrl}${data.authorizationPath}?cookie_session=1`);
     } catch (error) {
       linkStartAttemptRef.current = false;
       sessionStorage.removeItem(LINK_IN_PROGRESS_PROVIDER_KEY);
@@ -97,8 +99,9 @@ const LoginPage = () => {
   }, [authServerBaseUrl]);
 
   useEffect(() => {
+    if (!initialized) return;
     const query = new URLSearchParams(location.search);
-    const token = query.get('token');
+    const token = query.get('success') === '1';
     const oauthError = query.get('error');
     const oauthProvider = query.get('provider');
     const next = query.get('next') || sessionStorage.getItem('postLoginNextPath');
@@ -171,9 +174,14 @@ const LoginPage = () => {
     if (callbackHandledRef.current) {
       return;
     }
+    if (!getAccessToken()) {
+      callbackHandledRef.current = true;
+      setErrorMessage('로그인 세션을 확인하지 못했습니다. 다시 로그인해주세요.');
+      return;
+    }
     callbackHandledRef.current = true;
 
-    setAccessToken(token);
+    setAccessToken();
     trackGrowth('LOGIN');
     setRecentSocialProvider(commitSuccessfulSocialLogin(oauthProvider));
     sessionStorage.removeItem('postLoginNextPath');
@@ -189,18 +197,18 @@ const LoginPage = () => {
       return;
     }
     navigate(redirectTo, { replace: true });
-  }, [beginAccountLink, location.pathname, location.search, navigate, navigationType]);
+  }, [beginAccountLink, location.pathname, location.search, navigate, navigationType, initialized, memberSession]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setErrorMessage('');
     setIsSubmitting(true);
     try {
-      const data = await loginWithPassword({
+      await loginWithPassword({
         identifier: identifier.trim(),
         password,
       });
-      setAccessToken(data.accessToken);
+      setAccessToken();
 
       const query = new URLSearchParams(location.search);
       const next = query.get('next') || '/';

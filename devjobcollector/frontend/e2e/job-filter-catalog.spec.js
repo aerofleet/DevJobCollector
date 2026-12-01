@@ -8,6 +8,7 @@ async function openFilters(page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('djc-analytics-consent', 'denied'));
   await page.route('**/api/v1/jobs/search**', route => route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0 } }));
   await page.route('**/api/v1/jobs/companies**', route => route.fulfill({ json: ['토스', '카카오', 'ACME, Inc.'] }));
 });
