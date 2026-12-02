@@ -47,6 +47,7 @@ public final class JobRoleAiInput {
             if (content.isEmpty()) content = extractRelevantSections(document.wholeText(), 1);
             if (content.isEmpty()) content = extractRelevantSections(document.wholeText(), 2);
             if (content.isEmpty()) content = extractRelevantSections(document.wholeText(), 3);
+            if (content.isEmpty()) content = extractRelevantSections(document.wholeText(), 4);
         }
         if (content.isBlank() || content.length() > 4000) throw new IllegalArgumentException("ROLE_CONTENT_UNUSABLE");
         Map<String, String> hashed = new TreeMap<>();
@@ -96,12 +97,14 @@ public final class JobRoleAiInput {
             } else if (heading.matches("(?:basic qualifications|minimum qualifications|required qualifications|자격 요건|필수 요건)")
                     || (version >= 1 && heading.matches("what you bring"))
                     || (version >= 2 && heading.matches("skill requirements & qualifications"))
+                    || (version >= 4 && heading.matches("what you['’]ll bring"))
                     || (version >= 3 && heading.matches("이런 경험을 가진 분과 함께 성장하고 싶습니다!\\s*\\(필수요건\\)"))) {
                 section = 2;
                 continue;
             } else if (heading.matches("(?:preferred qualifications|benefits|compensation|about us|우대 사항|복리후생|회사 소개)")
                     || (version >= 1 && heading.matches("additional information(?:\\s*[-–—].*)?"))
                     || (version >= 2 && heading.matches("what makes cloudflare special\\?"))
+                    || (version >= 4 && heading.equals("about the team"))
                     || (version >= 3 && heading.matches("이런 경험들이 있다면 저희가 찾는 그 분입니다!\\s*\\(우대요건\\)"))) {
                 section = 0;
                 continue;
