@@ -7,6 +7,21 @@ import org.junit.jupiter.api.Test;
 class JobRoleAiInputTest {
     private static final String MODEL = "gpt-5.4-mini";
 
+    @Test void longGitlabJobExtractsDutiesAndRequirementsBeforeTeamDescription() {
+        String raw = "Company introduction. ".repeat(220)
+                + "\nWhat you’ll do\n• Lead technical discovery and design."
+                + "\nWhat you’ll bring\n• Experience delivering GitLab services."
+                + "\nAbout the team\n" + "Team and benefits information. ".repeat(150);
+        var input = JobRoleAiInput.prepare(14995, "GREENHOUSE", "Professional Services Technical Architect, EMEA",
+                "Consulting Delivery", raw, "v1", MODEL);
+        assertThat(input.content()).contains("Lead technical discovery", "Experience delivering GitLab services")
+                .doesNotContain("Company introduction", "Team and benefits information");
+        assertThat(JobRoleAiInput.prepareCompact(14995, "GREENHOUSE", "Professional Services Technical Architect, EMEA",
+                "Consulting Delivery", raw.replace("you’ll", "you'll"), "v1", MODEL, JobRoleAiRules.EXISTING_ROLES).content())
+                .contains("Lead technical discovery", "Experience delivering GitLab services")
+                .doesNotContain("Team and benefits information");
+    }
+
     @Test void extractsKraftonDutiesAndRequiredQualifications() {
         String raw = "회사 소개\n" + "소개 내용 ".repeat(800)
                 + "\n우리 팀과 함께할 미션을 소개합니다.\n• AI 투자 기회를 발굴합니다."
